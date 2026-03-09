@@ -1,0 +1,12 @@
+[Unit]
+Description=Onload Exporter (Prometheus)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/onload_exporter.py
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target

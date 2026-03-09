@@ -1,0 +1,92 @@
+---
+
+- name: "Populate service facts"
+  ansible.builtin.service_facts:
+  tags:
+    - onload_exporter
+
+- name: "Check to see if a solarflare exists"
+  ansible.builtin.shell: lspci | grep -i Solarflare
+  register: command_output
+  failed_when: false
+  changed_when: false
+  ignore_errors: true
+  tags:
+    - build
+    - onload_exporter
+
+- name: "Solarflare installed"
+  ansible.builtin.set_fact:
+    solarflare_installed: true
+  when: command_output.rc == 0
+  tags:
+    - build
+    - onload_exporter
+
+- name: "Block for onload_exporter"
+  when: solarflare_installed is defined and solarflare_installed == true
+  tags:
+    - build
+    - onload_exporter
+  block:
+    # - name: "Stop old tmg-onload_monitor.service"
+    #   ansible.builtin.systemd:
+    #     name: tmg-onload_monitor.service
+    #     state: stopped
+    #   when: "ansible_facts['services']['tmg-onload_monitor.service']['status'] | default('not-found') != 'not-found'"
+    #   tags:
+    #     - build
+    #     - onload_exporter
+    #   ignore_errors: true
+    #   register: ignore_errors_register
+
+    # - name: "Disable old tmg-onload_monitor.service"
+    #   ansible.builtin.systemd:
+    #     name: tmg-onload_monitor.service
+    #     enabled: false
+    #   when: "ansible_facts['services']['tmg-onload_monitor.service']['status'] | default('not-found') == 'enabled'"
+    #   tags:
+    #     - build
+    #     - onload_exporter
+    #   ignore_errors: true
+    #   register: ignore_errors_register
+
+    - name: "Copy onload_exporter script"
+      ansible.builtin.copy:
+        src: files/onload_exporter.py
+        dest: /usr/local/bin/onload_exporter.py
+        mode: "0755"
+        group: root
+        owner: root
+      tags:
+        - build
+        - onload_exporter
+
+    - name: "Copy the onload_exporter systemd service file"
+      ansible.builtin.copy:
+        src: files/onload_exporter.service
+        dest: /etc/systemd/system/onload_exporter.service
+        owner: root
+        group: root
+        mode: "0644"
+      tags:
+        - build
+        - onload_exporter
+
+    - name: "Enable and start onload_exporter.service"
+      ansible.builtin.systemd:
+        name: onload_exporter
+        daemon_reload: true
+        state: restarted
+      tags:
+        - build
+        - onload_exporter
+
+    - name: "Enable onload_exporter service"
+      ansible.builtin.service:
+        name: onload_exporter
+        enabled: true
+      when: ansible_facts.services['onload_exporter.service'].status | default('not-found') != 'enabled'
+      tags:
+        - build
+        - onload_exporter
